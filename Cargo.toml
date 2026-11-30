@@ -11,14 +11,14 @@ nursery = "warn"
 todo = "warn"
 
 [workspace.dependencies]
-arrayvec = { version = "0.7.8", default-features = false }
+arrayvec = { version = "0.7.9", default-features = false }
 derive_more = { version = "2.1.1", default-features = false, features = [
     "deref",
     "deref_mut",
 ] }
 itertools = { version = "0.15.0", default-features = false }
 pastey = "0.2.3"
-rstest = "0.29.0"
+rstest = "0.29.1"
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 thiserror = { version = "2.0.21", default-features = false }
 

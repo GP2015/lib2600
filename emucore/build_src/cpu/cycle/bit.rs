@@ -1,3 +1,5 @@
+use crate::build_src::cpu::cycle::byte::ByteReg;
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BitReg {
     Rw,
@@ -13,6 +15,8 @@ pub enum BitReg {
 pub enum BitVal {
     Lit(bool),
     Reg(BitReg),
+    NegBit(ByteReg),
+    Zeroes(ByteReg),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

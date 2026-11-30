@@ -8,7 +8,7 @@ use crate::build_src::cpu::{
         byte::{ByteInstr, ByteReg, ByteVal},
         word::{WordInstr, WordModif, WordReg, WordVal},
     },
-    instr::Instr,
+    instr::{Instr, InstrReg},
 };
 use alloc::{vec, vec::Vec};
 use derive_more::{Deref, DerefMut};
@@ -90,7 +90,7 @@ impl Cycle {
     }
 }
 
-// Note that this doesn't include the initial cycle,
+// This doesn't include the initial cycle,
 // which is the same for every instruction.
 #[derive(Clone, Debug, Deref, DerefMut, Eq, Hash, PartialEq)]
 pub struct InstrCycles(Vec<Cycle>);
@@ -127,7 +127,15 @@ impl InstrCycles {
             Instr::StackPull(instr_reg) => vec![
                 Cycle::read_pc(None, true),
                 Cycle::read(WordVal::stack(), None).with_byte(ByteInstr::inc(ByteReg::Sp)),
-                Cycle::stack_pull(instr_reg.into(), false),
+                {
+                    let cyc = Cycle::stack_pull(instr_reg.into(), false);
+                    if instr_reg == InstrReg::Acc {
+                        cyc.with_bit(BitInstr::new(BitReg::N, BitVal::NegBit(ByteReg::Db)))
+                            .with_bit(BitInstr::new(BitReg::Z, BitVal::Zeroes(ByteReg::Db)))
+                    } else {
+                        cyc
+                    }
+                },
             ],
             Instr::Jsr => vec![
                 Cycle::read_pc(Some(ByteReg::Hold0), true),
