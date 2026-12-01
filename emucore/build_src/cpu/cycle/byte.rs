@@ -29,7 +29,21 @@ impl From<InstrReg> for ByteReg {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ByteModif {
+    Asl,
+    Lsr,
+    Rol,
+    Ror,
     Add(isize),
+}
+
+impl ByteModif {
+    pub const fn inc() -> Self {
+        Self::Add(1)
+    }
+
+    pub const fn dec() -> Self {
+        Self::Add(-1)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -51,11 +65,7 @@ impl ByteInstr {
         Self { reg, val }
     }
 
-    pub const fn inc(reg: ByteReg) -> Self {
-        Self::new(reg, ByteVal::RegModif(reg, ByteModif::Add(1)))
-    }
-
-    pub const fn dec(reg: ByteReg) -> Self {
-        Self::new(reg, ByteVal::RegModif(reg, ByteModif::Add(-1)))
+    pub const fn modif(reg: ByteReg, modif: ByteModif) -> Self {
+        Self::new(reg, ByteVal::RegModif(reg, modif))
     }
 }

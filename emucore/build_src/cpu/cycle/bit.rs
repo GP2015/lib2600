@@ -1,4 +1,4 @@
-use crate::build_src::cpu::cycle::byte::ByteReg;
+use crate::build_src::cpu::{cycle::byte::ByteReg, instr::Flag};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BitReg {
@@ -11,12 +11,27 @@ pub enum BitReg {
     C,
 }
 
+impl From<Flag> for BitReg {
+    fn from(flag: Flag) -> Self {
+        match flag {
+            Flag::N => Self::N,
+            Flag::V => Self::V,
+            Flag::D => Self::D,
+            Flag::I => Self::I,
+            Flag::Z => Self::Z,
+            Flag::C => Self::C,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BitVal {
     Lit(bool),
     Reg(BitReg),
-    NegBit(ByteReg),
-    Zeroes(ByteReg),
+    AslCarry(ByteReg),
+    LsrCarry(ByteReg),
+    RolCarry(ByteReg),
+    RorCarry(ByteReg),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
