@@ -1,8 +1,7 @@
 use crate::build_src::cpu::{
-    cycle::{
-        SubInstr,
+    cycles::effect::{
+        Effect, IsEffect,
         byte::{ByteReg, ByteVal},
-        sub_instr::IsSubInstr,
     },
     instr::Flag,
 };
@@ -34,8 +33,6 @@ impl From<Flag> for BitReg {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BitVal {
     Lit(bool),
-    Reg(BitReg),
-    RegModif(BitReg, !),
     AslCarry(ByteReg),
     LsrCarry(ByteReg),
     RolCarry(ByteReg),
@@ -52,7 +49,7 @@ pub struct BitInstr {
     pub val: BitVal,
 }
 
-impl IsSubInstr for BitInstr {
+impl IsEffect for BitInstr {
     type Reg = BitReg;
     type Val = BitVal;
     type Modif = !;
@@ -61,14 +58,11 @@ impl IsSubInstr for BitInstr {
         Self { reg, val }
     }
 
-    fn modif(reg: Self::Reg, modif: Self::Modif) -> Self {
-        Self {
-            reg,
-            val: Self::Val::RegModif(reg, modif),
-        }
+    fn modif(_: Self::Reg, _: Self::Modif) -> Self {
+        unreachable!()
     }
 
-    fn into_sub(self) -> SubInstr {
-        SubInstr::Bit(self)
+    fn into_sub(self) -> Effect {
+        Effect::Bit(self)
     }
 }

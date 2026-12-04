@@ -1,5 +1,5 @@
 use crate::build_src::cpu::{
-    cycle::{SubInstr, bit::BitReg, sub_instr::IsSubInstr},
+    cycles::effect::{Effect, IsEffect, bit::BitReg},
     instr::InstrReg,
 };
 
@@ -47,7 +47,6 @@ pub enum ByteModif {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ByteVal {
-    Lit(usize),
     Reg(ByteReg),
     RegModif(ByteReg, ByteModif),
     SrWithB(bool),
@@ -59,7 +58,7 @@ pub struct ByteInstr {
     pub val: ByteVal,
 }
 
-impl IsSubInstr for ByteInstr {
+impl IsEffect for ByteInstr {
     type Reg = ByteReg;
     type Val = ByteVal;
     type Modif = ByteModif;
@@ -75,7 +74,7 @@ impl IsSubInstr for ByteInstr {
         }
     }
 
-    fn into_sub(self) -> SubInstr {
-        SubInstr::Byte(self)
+    fn into_sub(self) -> Effect {
+        Effect::Byte(self)
     }
 }

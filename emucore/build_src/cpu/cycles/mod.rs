@@ -1,96 +1,20 @@
-mod bit;
-mod byte;
-mod sub_instr;
-mod word;
+mod effect;
+mod single;
 
 use crate::build_src::cpu::{
-    cycle::{
-        bit::{BitInstr, BitReg, BitVal},
-        byte::{ByteInstr, ByteModif, ByteReg, ByteVal},
-        sub_instr::IsSubInstr,
-        word::{WordInstr, WordModif, WordReg, WordVal},
+    cycles::{
+        effect::{
+            Effect, IsEffect,
+            bit::{BitInstr, BitReg, BitVal},
+            byte::{ByteInstr, ByteModif, ByteReg, ByteVal},
+            word::{WordModif, WordReg, WordVal},
+        },
+        single::Cycle,
     },
     instr::{GenReadOp, ImplOp, Instr},
 };
 use alloc::{vec, vec::Vec};
 use derive_more::{Deref, DerefMut};
-
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum SubInstr {
-    Bit(BitInstr),
-    Byte(ByteInstr),
-    Word(WordInstr),
-}
-
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct Cycle {
-    pub rising: Vec<SubInstr>,
-    pub falling: Vec<SubInstr>,
-}
-
-impl Cycle {
-    fn write(addr_val: WordVal, db_val: ByteVal) -> Self {
-        Self {
-            rising: vec![
-                SubInstr::Word(WordInstr::new(WordReg::Addr, addr_val)),
-                SubInstr::Byte(ByteInstr::new(ByteReg::Db, db_val)),
-                SubInstr::Bit(BitInstr::new(BitReg::Rw, BitVal::Lit(false))),
-            ],
-            falling: Vec::new(),
-        }
-    }
-
-    fn read(addr_val: WordVal, db_to: Option<ByteReg>) -> Self {
-        Self {
-            rising: vec![
-                SubInstr::Word(WordInstr::new(WordReg::Addr, addr_val)),
-                SubInstr::Bit(BitInstr::new(BitReg::Rw, BitVal::Lit(true))),
-            ],
-            falling: db_to.map_or_else(Vec::new, |reg| {
-                vec![SubInstr::Byte(ByteInstr::new(
-                    reg,
-                    ByteVal::Reg(ByteReg::Db),
-                ))]
-            }),
-        }
-    }
-
-    fn with<T: IsSubInstr>(mut self, s: T) -> Self {
-        self.falling.push(s.into_sub());
-        self
-    }
-
-    fn read_pc(db_to: Option<ByteReg>, inc_pc: bool) -> Self {
-        let mut cyc = Self::read(WordVal::Reg(WordReg::Pc), db_to);
-        if inc_pc {
-            cyc.falling
-                .push(SubInstr::Word(WordInstr::inc(WordReg::Pc, true)));
-        }
-        cyc
-    }
-
-    fn stack_push(val: ByteVal, dec_sp: bool) -> Self {
-        let mut cyc = Self::write(WordVal::stack(), val);
-        if dec_sp {
-            cyc.falling.push(SubInstr::Byte(ByteInstr::modif(
-                ByteReg::Sp,
-                ByteModif::Dec,
-            )));
-        }
-        cyc
-    }
-
-    fn stack_pull(reg: ByteReg, inc_sp: bool) -> Self {
-        let mut cyc = Self::read(WordVal::stack(), Some(reg));
-        if inc_sp {
-            cyc.falling.push(SubInstr::Byte(ByteInstr::modif(
-                ByteReg::Sp,
-                ByteModif::Inc,
-            )));
-        }
-        cyc
-    }
-}
 
 // This doesn't include the initial cycle,
 // which is the same for every instruction.
@@ -251,18 +175,18 @@ impl InstrCycles {
 
         for cycle in cycles.iter_mut().map(|cyc| &mut cyc.falling) {
             if let Some(acc_val) = cycle.iter().find_map(|&sub_instr| match sub_instr {
-                SubInstr::Byte(ByteInstr {
+                Effect::Byte(ByteInstr {
                     reg: ByteReg::Acc,
                     val,
                 }) => Some(val),
                 _ => None,
             }) {
                 cycle.extend_from_slice(&[
-                    SubInstr::Bit(BitInstr {
+                    Effect::Bit(BitInstr {
                         reg: BitReg::N,
                         val: BitVal::CheckN(acc_val),
                     }),
-                    SubInstr::Bit(BitInstr {
+                    Effect::Bit(BitInstr {
                         reg: BitReg::Z,
                         val: BitVal::CheckZ(acc_val),
                     }),

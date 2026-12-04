@@ -1,4 +1,4 @@
-use crate::build_src::cpu::cycle::{SubInstr, byte::ByteReg, sub_instr::IsSubInstr};
+use crate::build_src::cpu::cycles::effect::{Effect, IsEffect, byte::ByteReg};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WordReg {
@@ -32,7 +32,7 @@ pub struct WordInstr {
     pub val: WordVal,
 }
 
-impl IsSubInstr for WordInstr {
+impl IsEffect for WordInstr {
     type Reg = WordReg;
     type Val = WordVal;
     type Modif = WordModif;
@@ -48,8 +48,8 @@ impl IsSubInstr for WordInstr {
         }
     }
 
-    fn into_sub(self) -> SubInstr {
-        SubInstr::Word(self)
+    fn into_sub(self) -> Effect {
+        Effect::Word(self)
     }
 }
 

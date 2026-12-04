@@ -1,7 +1,7 @@
-mod cycle;
+mod cycles;
 mod instr;
 
-use crate::build_src::cpu::cycle::InstrCycles;
+use crate::build_src::cpu::cycles::InstrCycles;
 use alloc::{format, string::String};
 use std::{fs, path::Path};
 
