@@ -1,14 +1,16 @@
 mod bit;
 mod byte;
+mod sub_instr;
 mod word;
 
 use crate::build_src::cpu::{
     cycle::{
         bit::{BitInstr, BitReg, BitVal},
         byte::{ByteInstr, ByteModif, ByteReg, ByteVal},
+        sub_instr::IsSubInstr,
         word::{WordInstr, WordModif, WordReg, WordVal},
     },
-    instr::{ImplOp, Instr},
+    instr::{GenReadOp, ImplOp, Instr},
 };
 use alloc::{vec, vec::Vec};
 use derive_more::{Deref, DerefMut};
@@ -53,13 +55,8 @@ impl Cycle {
         }
     }
 
-    fn with_bit(mut self, instr: BitInstr) -> Self {
-        self.falling.push(SubInstr::Bit(instr));
-        self
-    }
-
-    fn with_byte(mut self, instr: ByteInstr) -> Self {
-        self.falling.push(SubInstr::Byte(instr));
+    fn with<T: IsSubInstr>(mut self, s: T) -> Self {
+        self.falling.push(s.into_sub());
         self
     }
 
@@ -77,7 +74,7 @@ impl Cycle {
         if dec_sp {
             cyc.falling.push(SubInstr::Byte(ByteInstr::modif(
                 ByteReg::Sp,
-                ByteModif::dec(),
+                ByteModif::Dec,
             )));
         }
         cyc
@@ -88,7 +85,7 @@ impl Cycle {
         if inc_sp {
             cyc.falling.push(SubInstr::Byte(ByteInstr::modif(
                 ByteReg::Sp,
-                ByteModif::inc(),
+                ByteModif::Inc,
             )));
         }
         cyc
@@ -115,7 +112,7 @@ impl InstrCycles {
             Instr::Rti => vec![
                 Cycle::read_pc(None, true),
                 Cycle::read(WordVal::stack(), None)
-                    .with_byte(ByteInstr::modif(ByteReg::Sp, ByteModif::inc())),
+                    .with(ByteInstr::modif(ByteReg::Sp, ByteModif::Inc)),
                 Cycle::stack_pull(ByteReg::Sr, true),
                 Cycle::stack_pull(ByteReg::Pcl, true),
                 Cycle::stack_pull(ByteReg::Pch, false),
@@ -123,7 +120,7 @@ impl InstrCycles {
             Instr::Rts => vec![
                 Cycle::read_pc(None, true),
                 Cycle::read(WordVal::stack(), None)
-                    .with_byte(ByteInstr::modif(ByteReg::Sp, ByteModif::inc())),
+                    .with(ByteInstr::modif(ByteReg::Sp, ByteModif::Inc)),
                 Cycle::stack_pull(ByteReg::Pcl, true),
                 Cycle::stack_pull(ByteReg::Pch, false),
                 Cycle::read_pc(None, true),
@@ -135,7 +132,7 @@ impl InstrCycles {
             Instr::StackPull(instr_reg) => vec![
                 Cycle::read_pc(None, true),
                 Cycle::read(WordVal::stack(), None)
-                    .with_byte(ByteInstr::modif(ByteReg::Sp, ByteModif::inc())),
+                    .with(ByteInstr::modif(ByteReg::Sp, ByteModif::Inc)),
                 Cycle::stack_pull(instr_reg.into(), false),
             ],
             Instr::Jsr => vec![
@@ -144,12 +141,12 @@ impl InstrCycles {
                 Cycle::stack_push(ByteVal::Reg(ByteReg::Pch), true),
                 Cycle::stack_push(ByteVal::Reg(ByteReg::Pcl), true),
                 Cycle::read_pc(Some(ByteReg::Pch), false)
-                    .with_byte(ByteInstr::new(ByteReg::Pcl, ByteVal::Reg(ByteReg::Hold0))),
+                    .with(ByteInstr::new(ByteReg::Pcl, ByteVal::Reg(ByteReg::Hold0))),
             ],
             Instr::JmpAbs => vec![
                 Cycle::read_pc(Some(ByteReg::Hold0), true),
                 Cycle::read_pc(Some(ByteReg::Pch), false)
-                    .with_byte(ByteInstr::new(ByteReg::Pcl, ByteVal::Reg(ByteReg::Hold0))),
+                    .with(ByteInstr::new(ByteReg::Pcl, ByteVal::Reg(ByteReg::Hold0))),
             ],
             Instr::JmpInd => vec![
                 Cycle::read_pc(Some(ByteReg::Hold0), true),
@@ -167,32 +164,82 @@ impl InstrCycles {
             Instr::Impl(impl_op) => {
                 let cyc = Cycle::read_pc(None, true);
 
-                macro_rules! update_with_carry {
-                    ($byte_modif:ident, $bit_val:ident) => {{
-                        cyc.with_byte(ByteInstr::modif(ByteReg::Acc, ByteModif::$byte_modif))
-                            .with_bit(BitInstr::new(BitReg::C, BitVal::$bit_val(ByteReg::Acc)))
-                    }};
-                }
+                let move_acc = |modif, bit_val| {
+                    cyc.clone()
+                        .with(ByteInstr::modif(ByteReg::Acc, modif))
+                        .with(BitInstr::new(BitReg::C, bit_val))
+                };
 
                 vec![match impl_op {
-                    ImplOp::Asl => update_with_carry!(Asl, AslCarry),
-                    ImplOp::Lsr => update_with_carry!(Lsr, LsrCarry),
-                    ImplOp::Rol => update_with_carry!(Rol, RolCarry),
-                    ImplOp::Ror => update_with_carry!(Ror, RorCarry),
-                    ImplOp::DefFlag(flag, state) => {
-                        cyc.with_bit(BitInstr::new(flag.into(), BitVal::Lit(state)))
+                    ImplOp::Asl => move_acc(ByteModif::Asl, BitVal::AslCarry(ByteReg::Acc)),
+                    ImplOp::Lsr => move_acc(ByteModif::Lsr, BitVal::LsrCarry(ByteReg::Acc)),
+                    ImplOp::Rol => {
+                        move_acc(ByteModif::Rol(BitReg::C), BitVal::RolCarry(ByteReg::Acc))
                     }
-                    ImplOp::Add(instr_reg, diff) => {
-                        cyc.with_byte(ByteInstr::modif(instr_reg.into(), ByteModif::Add(diff)))
+                    ImplOp::Ror => {
+                        move_acc(ByteModif::Ror(BitReg::C), BitVal::RorCarry(ByteReg::Acc))
+                    }
+                    ImplOp::Inc(instr_reg) => {
+                        cyc.with(ByteInstr::modif(instr_reg.into(), ByteModif::Inc))
+                    }
+                    ImplOp::Dec(instr_reg) => {
+                        cyc.with(ByteInstr::modif(instr_reg.into(), ByteModif::Dec))
+                    }
+                    ImplOp::DefFlag(flag, state) => {
+                        cyc.with(BitInstr::new(flag.into(), BitVal::Lit(state)))
                     }
                     ImplOp::Transfer(from_reg, to_reg) => {
-                        cyc.with_byte(ByteInstr::new(to_reg.into(), ByteVal::Reg(from_reg.into())))
+                        cyc.with(ByteInstr::new(to_reg.into(), ByteVal::Reg(from_reg.into())))
                     }
                     ImplOp::Nop => cyc,
                 }]
             }
 
-            Instr::Imm(gen_read_op) => vec![],
+            Instr::Imm(gen_read_op) => {
+                let cyc = Cycle::read_pc(None, true);
+
+                vec![match gen_read_op {
+                    GenReadOp::And => {
+                        cyc.with(ByteInstr::modif(ByteReg::Acc, ByteModif::And(ByteReg::Db)))
+                    }
+                    GenReadOp::Ora => {
+                        cyc.with(ByteInstr::modif(ByteReg::Acc, ByteModif::Or(ByteReg::Db)))
+                    }
+                    GenReadOp::Eor => {
+                        cyc.with(ByteInstr::modif(ByteReg::Acc, ByteModif::Eor(ByteReg::Db)))
+                    }
+                    GenReadOp::Adc => cyc
+                        .with(ByteInstr::modif(
+                            ByteReg::Acc,
+                            ByteModif::Adc(ByteReg::Db, BitReg::C),
+                        ))
+                        .with(BitInstr::new(
+                            BitReg::C,
+                            BitVal::AdcCarry(ByteReg::Db, BitReg::C),
+                        ))
+                        .with(BitInstr::new(
+                            BitReg::V,
+                            BitVal::AdcCarry(ByteReg::Db, BitReg::C),
+                        )),
+                    GenReadOp::Sbc => cyc
+                        .with(ByteInstr::modif(
+                            ByteReg::Acc,
+                            ByteModif::Sbc(ByteReg::Db, BitReg::C),
+                        ))
+                        .with(BitInstr::new(
+                            BitReg::C,
+                            BitVal::SbcCarry(ByteReg::Db, BitReg::C),
+                        ))
+                        .with(BitInstr::new(
+                            BitReg::V,
+                            BitVal::SbcCarry(ByteReg::Db, BitReg::C),
+                        )),
+                    GenReadOp::Bit => todo!(),
+                    GenReadOp::Load(instr_reg) => todo!(),
+                    GenReadOp::Compare(instr_reg) => todo!(),
+                }]
+            }
+
             Instr::Abs(gen_op) => vec![],
             Instr::Zpg(gen_op) => vec![],
             Instr::AbsIdx(reg, gen_op) => vec![],
@@ -202,7 +249,26 @@ impl InstrCycles {
             Instr::Illegal => vec![],
         };
 
-        todo!("Add N and Z cycles here.");
+        for cycle in cycles.iter_mut().map(|cyc| &mut cyc.falling) {
+            if let Some(acc_val) = cycle.iter().find_map(|&sub_instr| match sub_instr {
+                SubInstr::Byte(ByteInstr {
+                    reg: ByteReg::Acc,
+                    val,
+                }) => Some(val),
+                _ => None,
+            }) {
+                cycle.extend_from_slice(&[
+                    SubInstr::Bit(BitInstr {
+                        reg: BitReg::N,
+                        val: BitVal::CheckN(acc_val),
+                    }),
+                    SubInstr::Bit(BitInstr {
+                        reg: BitReg::Z,
+                        val: BitVal::CheckZ(acc_val),
+                    }),
+                ]);
+            }
+        }
 
         Self(cycles)
     }

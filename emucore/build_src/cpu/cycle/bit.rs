@@ -1,4 +1,11 @@
-use crate::build_src::cpu::{cycle::byte::ByteReg, instr::Flag};
+use crate::build_src::cpu::{
+    cycle::{
+        SubInstr,
+        byte::{ByteReg, ByteVal},
+        sub_instr::IsSubInstr,
+    },
+    instr::Flag,
+};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BitReg {
@@ -28,20 +35,40 @@ impl From<Flag> for BitReg {
 pub enum BitVal {
     Lit(bool),
     Reg(BitReg),
+    RegModif(BitReg, !),
     AslCarry(ByteReg),
     LsrCarry(ByteReg),
     RolCarry(ByteReg),
     RorCarry(ByteReg),
+    AdcCarry(ByteReg, BitReg),
+    SbcCarry(ByteReg, BitReg),
+    CheckN(ByteVal),
+    CheckZ(ByteVal),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct BitInstr {
-    reg: BitReg,
-    val: BitVal,
+    pub reg: BitReg,
+    pub val: BitVal,
 }
 
-impl BitInstr {
-    pub const fn new(reg: BitReg, val: BitVal) -> Self {
+impl IsSubInstr for BitInstr {
+    type Reg = BitReg;
+    type Val = BitVal;
+    type Modif = !;
+
+    fn new(reg: Self::Reg, val: Self::Val) -> Self {
         Self { reg, val }
+    }
+
+    fn modif(reg: Self::Reg, modif: Self::Modif) -> Self {
+        Self {
+            reg,
+            val: Self::Val::RegModif(reg, modif),
+        }
+    }
+
+    fn into_sub(self) -> SubInstr {
+        SubInstr::Bit(self)
     }
 }

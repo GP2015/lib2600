@@ -1,4 +1,4 @@
-use crate::build_src::cpu::cycle::byte::ByteReg;
+use crate::build_src::cpu::cycle::{SubInstr, byte::ByteReg, sub_instr::IsSubInstr};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WordReg {
@@ -28,26 +28,36 @@ impl WordVal {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct WordInstr {
-    reg: WordReg,
-    val: WordVal,
+    pub reg: WordReg,
+    pub val: WordVal,
 }
 
-impl WordInstr {
-    pub const fn new(reg: WordReg, val: WordVal) -> Self {
+impl IsSubInstr for WordInstr {
+    type Reg = WordReg;
+    type Val = WordVal;
+    type Modif = WordModif;
+
+    fn new(reg: Self::Reg, val: Self::Val) -> Self {
         Self { reg, val }
     }
 
-    pub const fn inc(reg: WordReg, allow_page_cross: bool) -> Self {
+    fn modif(reg: Self::Reg, modif: Self::Modif) -> Self {
+        Self {
+            reg,
+            val: Self::Val::RegModif(reg, modif),
+        }
+    }
+
+    fn into_sub(self) -> SubInstr {
+        SubInstr::Word(self)
+    }
+}
+
+impl WordInstr {
+    pub fn inc(reg: WordReg, allow_page_cross: bool) -> Self {
         Self::new(
             reg,
             WordVal::RegModif(reg, WordModif::Add(1, allow_page_cross)),
-        )
-    }
-
-    pub const fn dec(reg: WordReg, allow_page_cross: bool) -> Self {
-        Self::new(
-            reg,
-            WordVal::RegModif(reg, WordModif::Add(-1, allow_page_cross)),
         )
     }
 }

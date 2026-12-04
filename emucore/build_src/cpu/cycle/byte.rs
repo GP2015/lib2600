@@ -1,4 +1,7 @@
-use crate::build_src::cpu::instr::InstrReg;
+use crate::build_src::cpu::{
+    cycle::{SubInstr, bit::BitReg, sub_instr::IsSubInstr},
+    instr::InstrReg,
+};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ByteReg {
@@ -29,21 +32,17 @@ impl From<InstrReg> for ByteReg {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ByteModif {
+    Inc,
+    Dec,
     Asl,
     Lsr,
-    Rol,
-    Ror,
-    Add(isize),
-}
-
-impl ByteModif {
-    pub const fn inc() -> Self {
-        Self::Add(1)
-    }
-
-    pub const fn dec() -> Self {
-        Self::Add(-1)
-    }
+    Rol(BitReg),
+    Ror(BitReg),
+    And(ByteReg),
+    Or(ByteReg),
+    Eor(ByteReg),
+    Adc(ByteReg, BitReg),
+    Sbc(ByteReg, BitReg),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -56,16 +55,27 @@ pub enum ByteVal {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ByteInstr {
-    reg: ByteReg,
-    val: ByteVal,
+    pub reg: ByteReg,
+    pub val: ByteVal,
 }
 
-impl ByteInstr {
-    pub const fn new(reg: ByteReg, val: ByteVal) -> Self {
+impl IsSubInstr for ByteInstr {
+    type Reg = ByteReg;
+    type Val = ByteVal;
+    type Modif = ByteModif;
+
+    fn new(reg: Self::Reg, val: Self::Val) -> Self {
         Self { reg, val }
     }
 
-    pub const fn modif(reg: ByteReg, modif: ByteModif) -> Self {
-        Self::new(reg, ByteVal::RegModif(reg, modif))
+    fn modif(reg: Self::Reg, modif: Self::Modif) -> Self {
+        Self {
+            reg,
+            val: Self::Val::RegModif(reg, modif),
+        }
+    }
+
+    fn into_sub(self) -> SubInstr {
+        SubInstr::Byte(self)
     }
 }
