@@ -1,7 +1,8 @@
 use crate::build_src::cpu::{
-    cycles::effect::{Effect, IsEffect, bit::BitReg},
+    cycles::effect::{Effect, IsEffect, bit::BitVal},
     instr::InstrReg,
 };
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ByteReg {
@@ -30,29 +31,29 @@ impl From<InstrReg> for ByteReg {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum ByteModif {
     Inc,
     Dec,
     Asl,
     Lsr,
-    Rol(BitReg),
-    Ror(BitReg),
-    And(ByteReg),
-    Or(ByteReg),
-    Eor(ByteReg),
-    Adc(ByteReg, BitReg),
-    Sbc(ByteReg, BitReg),
+    Rol(Box<BitVal>),
+    Ror(Box<BitVal>),
+    And(Box<ByteVal>),
+    Or(Box<ByteVal>),
+    Eor(Box<ByteVal>),
+    Adc(Box<ByteVal>, Box<BitVal>),
+    Sbc(Box<ByteVal>, Box<BitVal>),
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum ByteVal {
     Reg(ByteReg),
     RegModif(ByteReg, ByteModif),
     SrWithB(bool),
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ByteInstr {
     pub reg: ByteReg,
     pub val: ByteVal,

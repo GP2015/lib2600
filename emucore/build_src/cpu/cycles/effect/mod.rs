@@ -4,7 +4,7 @@ pub mod word;
 
 use crate::build_src::cpu::cycles::effect::{bit::BitInstr, byte::ByteInstr, word::WordInstr};
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum Effect {
     Bit(BitInstr),
     Byte(ByteInstr),
