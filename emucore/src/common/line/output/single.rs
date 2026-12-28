@@ -183,7 +183,6 @@ mod tests {
             }
         };
     }
-
     combine_with!(low, high, high_z);
     combine_with!(high, low, high_z);
     combine_with!(high_z, low, high);

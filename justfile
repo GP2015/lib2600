@@ -1,14 +1,11 @@
 build:
     cargo build
 
-rbuild:
+build-rel:
     RUSTFLAGS="-C target-cpu=native" cargo build --release
 
-no-std:
-    cargo build --release --target=riscv32i-unknown-none-elf
-
-test:
-    cargo nextest run
+check:
+    cargo clippy
 
 clean:
     cargo clean
@@ -18,3 +15,13 @@ doc:
 
 doc-open:
     cargo doc --open
+
+no-std:
+    cargo build --release --target=riscv32i-unknown-none-elf
+
+test:
+    cargo nextest run
+
+update:
+    cargo upgrade -i && cargo update
+
