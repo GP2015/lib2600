@@ -15,7 +15,7 @@ impl RawInstr {
     }
 }
 
-// A->Impl, Rel->Imm
+// A->Impl
 #[derive(Clone, Copy, Debug, EnumCount, Eq, Hash, PartialEq)]
 pub enum RawAddrMode {
     Abs,

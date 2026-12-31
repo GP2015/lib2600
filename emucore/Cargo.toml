@@ -8,6 +8,7 @@ workspace = true
 
 [build-dependencies]
 derive_more.workspace = true
+pastey.workspace = true
 prettyplease.workspace = true
 quote.workspace = true
 strum.workspace = true
